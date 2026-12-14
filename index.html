@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Picture Minecrafting · 图片方块化</title>
+<meta name="description" content="Turn any photo into Minecraft-style blocky pixel art in the browser. 在浏览器里把照片变成方块像素画。">
+<style>
+  :root{
+    --sky:#8ec5e8;
+    --grass:#6fae3f;
+    --grass-dark:#4e8a2a;
+    --dirt:#8a6246;
+    --dirt-dark:#6a4a33;
+    --stone:#2b2f36;
+    --stone-2:#363b44;
+    --ink:#f3f6f4;
+    --muted:#b9c4bd;
+    --gold:#f2c14e;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    color:var(--ink);
+    background-color:var(--stone);
+    background-image:
+      linear-gradient(0deg, rgba(255,255,255,.028) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px),
+      radial-gradient(900px 420px at 8% -8%, rgba(110,174,63,.36) 0%, transparent 62%),
+      radial-gradient(760px 400px at 98% 0%, rgba(74,131,196,.30) 0%, transparent 60%);
+    background-size: 16px 16px, 16px 16px, auto, auto;
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    line-height:1.65;
+  }
+  .wrap{width:min(960px,92vw);margin:0 auto;padding:46px 0 56px;}
+
+  header{text-align:center;margin-bottom:26px;}
+  .badge{
+    display:inline-block;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;
+    letter-spacing:.18em;text-transform:uppercase;color:#0f1a0c;
+    background:var(--grass);padding:5px 12px;margin-bottom:14px;
+    box-shadow:4px 4px 0 var(--grass-dark);
+  }
+  h1{
+    margin:0 0 10px;font-size:clamp(26px,4.6vw,38px);line-height:1.2;
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:-.01em;
+    text-shadow:3px 3px 0 rgba(0,0,0,.45);
+  }
+  h1 .zh{display:block;font-size:.52em;letter-spacing:.08em;color:var(--gold);margin-top:8px;text-shadow:2px 2px 0 rgba(0,0,0,.5);}
+  .lead{margin:0 auto;max-width:640px;color:var(--muted);font-size:14px;}
+  .lead .en{display:block;font-size:12.5px;opacity:.78;margin-top:4px;}
+
+  .panel{
+    background:var(--stone-2);border:2px solid #12151a;
+    box-shadow:6px 6px 0 rgba(0,0,0,.42);padding:20px;margin-bottom:18px;
+  }
+  .panel h2{
+    margin:0 0 14px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;
+    font-family:ui-monospace,Consolas,monospace;color:var(--gold);
+    display:flex;align-items:center;gap:9px;
+  }
+  .panel h2::before{content:"";width:11px;height:11px;background:var(--grass);box-shadow:2px 2px 0 var(--grass-dark);}
+  .panel h2 small{font-size:11px;letter-spacing:.06em;color:var(--muted);text-transform:none;}
+
+  .drop{
+    border:2px dashed #4b5a4f;padding:26px 18px;text-align:center;cursor:pointer;
+    transition:border-color .15s,background .15s;
+  }
+  .drop:hover,.drop.hot{border-color:var(--grass);background:rgba(110,174,63,.10);}
+  .drop strong{display:block;font-size:14.5px;}
+  .drop span{display:block;font-size:12.5px;color:var(--muted);margin-top:5px;}
+  .drop kbd{
+    font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:#1d2127;
+    border:1px solid #4a525c;padding:1px 6px;color:var(--ink);
+  }
+  #file{display:none;}
+
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+  .row:last-child{margin-bottom:0;}
+  .row label{font-size:12.5px;color:var(--muted);min-width:96px;}
+  input[type="range"]{flex:1;min-width:170px;accent-color:var(--grass);}
+  input[type="number"]{
+    width:82px;padding:7px 9px;background:#1d2127;color:var(--ink);
+    border:2px solid #4a525c;font-family:ui-monospace,Consolas,monospace;font-size:13px;
+  }
+  select{
+    padding:7px 9px;background:#1d2127;color:var(--ink);border:2px solid #4a525c;
+    font-size:12.5px;max-width:100%;
+  }
+  input:focus-visible,select:focus-visible,.drop:focus-visible,button:focus-visible{
+    outline:2px solid var(--gold);outline-offset:2px;
+  }
+  button{
+    padding:9px 15px;background:#2f353d;color:var(--ink);border:2px solid #12151a;
+    box-shadow:3px 3px 0 rgba(0,0,0,.45);font-size:12.5px;cursor:pointer;
+    font-family:inherit;transition:transform .12s,box-shadow .12s;
+  }
+  button:hover:not(:disabled){background:#3a424c;transform:translate(-1px,-1px);box-shadow:4px 4px 0 rgba(0,0,0,.45);}
+  button:active:not(:disabled){transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(0,0,0,.45);}
+  button.primary{background:var(--grass);border-color:var(--grass-dark);color:#0f1a0c;font-weight:700;}
+  button:disabled{opacity:.42;cursor:not-allowed;box-shadow:none;}
+  .hint{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--gold);}
+
+  .canvas-box{
+    background:#12151a;border:2px solid #0a0c0f;padding:12px;text-align:center;
+    min-height:140px;display:flex;align-items:center;justify-content:center;
+  }
+  canvas{max-width:100%;height:auto;display:none;image-rendering:pixelated;image-rendering:crisp-edges;}
+  .empty{color:#7c8a80;font-size:13px;}
+  .stats{margin-top:12px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted);
+    display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;}
+  .stats b{color:var(--ink);font-weight:600;}
+
+  footer{margin-top:26px;text-align:center;font-size:12.5px;color:#8b978f;}
+  footer a{color:var(--gold);text-decoration:none;border-bottom:1px solid rgba(242,193,78,.4);}
+  footer a:hover{border-bottom-color:var(--gold);}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="badge">Canvas · No dependencies</span>
+    <h1>Picture Minecrafting<span class="zh">图片方块化：把照片变成方块像素画</span></h1>
+    <p class="lead">
+      每一块 block×block 的像素被统一成同一种颜色，图片就被“砌”成了方块。
+      <span class="en">Every block×block tile is flattened into one colour, turning a photo into blocky pixel art.</span>
+    </p>
+  </header>
+
+  <section class="panel">
+    <h2>① 选图 <small>Pick an image</small></h2>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="dropHelp">
+      <strong>点击选择图片，或把图片拖进来</strong>
+      <span id="dropHelp">也可以直接粘贴 <kbd>Ctrl</kbd> + <kbd>V</kbd> ／ Click to choose, drag &amp; drop, or paste</span>
+    </div>
+    <input type="file" id="file" accept="image/*">
+  </section>
+
+  <section class="panel">
+    <h2>② 参数 <small>Settings</small></h2>
+    <div class="row">
+      <label for="blockRange">方块边长 / Block</label>
+      <input type="range" id="blockRange" min="2" max="64" step="1" value="8" aria-label="方块边长滑块">
+      <input type="number" id="blockNum" min="2" max="256" step="1" value="8" aria-label="方块边长数值">
+      <span class="hint" id="blockTip">8 × 8</span>
+    </div>
+    <div class="row">
+      <label for="mode">取色方式 / Colour</label>
+      <select id="mode">
+        <option value="average">块内平均色 · Average（更平滑）</option>
+        <option value="sample">块内左上角像素 · Nearest（更硬朗）</option>
+      </select>
+      <button id="download" class="primary" disabled>下载 PNG / Download</button>
+      <button id="reset" disabled>清空 / Reset</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>③ 结果 <small>Result</small></h2>
+    <div class="canvas-box">
+      <div class="empty" id="empty">还没有图片 · No image yet</div>
+      <canvas id="canvas" aria-label="像素化结果"></canvas>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <footer>
+    <a href="https://qazwsx-kk-sudo.github.io/">← 返回主页 / Back to portfolio</a>
+    &nbsp;·&nbsp; <a href="https://github.com/qazwsx-kk-sudo/picture-minecrafting">源码 / Source</a>
+  </footer>
+
+</div>
+
+<script>
+"use strict";
+
+/* ---------- 核心算法 ----------
+ * 把 ImageData 按 block×block 切块，每块统一成一种颜色（就地修改）。
+ * mode: "average" 取块内平均色；"sample" 取块内左上角像素。
+ */
+function pixelateImageData(imageData, width, height, block, mode) {
+  const data = imageData.data;
+
+  for (let y = 0; y < height; y += block) {
+    const yEnd = Math.min(y + block, height);
+    for (let x = 0; x < width; x += block) {
+      const xEnd = Math.min(x + block, width);
+
+      let r, g, b, a;
+      if (mode === "average") {
+        let sr = 0, sg = 0, sb = 0, sa = 0, n = 0;
+        for (let yy = y; yy < yEnd; yy++) {
+          for (let xx = x; xx < xEnd; xx++) {
+            const i = (yy * width + xx) * 4;
+            sr += data[i]; sg += data[i + 1]; sb += data[i + 2]; sa += data[i + 3];
+            n++;
+          }
+        }
+        r = sr / n; g = sg / n; b = sb / n; a = sa / n;
+      } else {
+        const i = (y * width + x) * 4;
+        r = data[i]; g = data[i + 1]; b = data[i + 2]; a = data[i + 3];
+      }
+
+      for (let yy = y; yy < yEnd; yy++) {
+        for (let xx = x; xx < xEnd; xx++) {
+          const i = (yy * width + xx) * 4;
+          data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = a;
+        }
+      }
+    }
+  }
+  return imageData;
+}
+
+/* ---------- 界面 ---------- */
+const MAX_SIDE = 2400;                 // 超大图先等比缩小，避免卡顿
+
+const drop = document.getElementById("drop");
+const fileInput = document.getElementById("file");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d", { willReadFrequently: true });
+const empty = document.getElementById("empty");
+const stats = document.getElementById("stats");
+const blockRange = document.getElementById("blockRange");
+const blockNum = document.getElementById("blockNum");
+const blockTip = document.getElementById("blockTip");
+const modeSelect = document.getElementById("mode");
+const downloadBtn = document.getElementById("download");
+const resetBtn = document.getElementById("reset");
+
+const state = { name: "", original: null, w: 0, h: 0, scaled: false };
+let pending = 0;                       // requestAnimationFrame 句柄
+
+/* 读入一个 File / Blob */
+async function loadFile(file) {
+  if (!file || !file.type.startsWith("image/")) {
+    stats.textContent = "请选择图片文件 · Please choose an image file";
+    return;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+
+    canvas.width = w;
+    canvas.height = h;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close?.();
+
+    state.name = (file.name || "clipboard-image").replace(/\.[^.]+$/, "");
+    state.w = w; state.h = h;
+    state.scaled = scale < 1;
+    // 存一份原图像素，之后每次改参数都从它重算，避免反复累积失真
+    state.original = ctx.getImageData(0, 0, w, h);
+
+    canvas.style.display = "block";
+    empty.style.display = "none";
+    downloadBtn.disabled = false;
+    resetBtn.disabled = false;
+    render();
+  } catch (err) {
+    stats.textContent = "图片读取失败 · Could not read that image";
+    console.error(err);
+  }
+}
+
+function currentBlock() {
+  const v = Number(blockNum.value) || 8;
+  return Math.min(256, Math.max(2, Math.round(v)));
+}
+
+function render() {
+  if (!state.original) return;
+  const block = currentBlock();
+  blockTip.textContent = block + " × " + block;
+
+  ctx.putImageData(state.original, 0, 0);
+  const work = ctx.getImageData(0, 0, state.w, state.h);   // 拿副本再改
+  pixelateImageData(work, state.w, state.h, block, modeSelect.value);
+  ctx.putImageData(work, 0, 0);
+
+  const outW = Math.ceil(state.w / block);
+  const outH = Math.ceil(state.h / block);
+  stats.innerHTML =
+    "<span>原图 <b>" + state.w + " × " + state.h + "</b></span>" +
+    "<span>逻辑分辨率 <b>" + outW + " × " + outH + "</b></span>" +
+    "<span>方块数 <b>" + (outW * outH).toLocaleString() + "</b></span>" +
+    (state.scaled ? "<span>已缩放至长边 <b>" + MAX_SIDE + "</b>px</span>" : "");
+}
+
+function scheduleRender() {            // 拖动滑块时合并重绘，避免卡顿
+  cancelAnimationFrame(pending);
+  pending = requestAnimationFrame(render);
+}
+
+/* 选图 */
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+});
+fileInput.addEventListener("change", () => loadFile(fileInput.files[0]));
+
+/* 拖拽 */
+["dragenter", "dragover"].forEach((t) =>
+  drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("hot"); }));
+["dragleave", "drop"].forEach((t) =>
+  drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("hot"); }));
+drop.addEventListener("drop", (e) => {
+  const f = e.dataTransfer?.files?.[0];
+  if (f) loadFile(f);
+});
+
+/* 粘贴 */
+window.addEventListener("paste", (e) => {
+  const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+  if (item) loadFile(item.getAsFile());
+});
+
+/* 参数 */
+blockRange.addEventListener("input", () => {
+  blockNum.value = blockRange.value;
+  scheduleRender();
+});
+blockNum.addEventListener("input", () => {
+  blockRange.value = Math.min(64, currentBlock());
+  scheduleRender();
+});
+modeSelect.addEventListener("change", scheduleRender);
+
+/* 导出 */
+downloadBtn.addEventListener("click", () => {
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = (state.name || "image") + "-blocks-" + currentBlock() + "px.png";
+    a.click();
+    URL.revokeObjectURL(url);
+  }, "image/png");
+});
+
+/* 清空 */
+resetBtn.addEventListener("click", () => {
+  state.original = null;
+  fileInput.value = "";
+  canvas.style.display = "none";
+  empty.style.display = "block";
+  stats.textContent = "";
+  downloadBtn.disabled = true;
+  resetBtn.disabled = true;
+});
+</script>
+</body>
+</html>
